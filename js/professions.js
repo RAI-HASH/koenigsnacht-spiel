@@ -20,7 +20,7 @@ export const UNITS = {...TL.UNITS,
   runeDisc: ['günstigere Runen-Verschmelzung', '%'], unsock: ['günstigeres Runen-Entfernen', '%'], buyDisc: ['günstigere Händlerpreise', '%'], rerollDisc: ['günstigeres Neuwürfeln', '%']};
 export const statText = st => Object.entries(st).map(([k, v]) => `+${+v.toFixed(1)}${UNITS[k][1]} ${UNITS[k][0]}`).join(', ');
 
-export const need = l => Math.round(20 * Math.pow(l, 1.6));
+export const need = l => Math.round(16 * Math.pow(l, 1.5));
 export function progress(G, id) {
   let rem = (G.prof && G.prof[id]) || 0, l = 1;
   while (l < MAXL && rem >= need(l)) { rem -= need(l); l++; }

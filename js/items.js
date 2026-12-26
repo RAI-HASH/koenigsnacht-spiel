@@ -1,4 +1,5 @@
 // Königsnacht – Items: Familien, Sets, Runen, Schmieden, Verschmelzen
+import {TYPES, SPECIALS, specialById} from './catalog.js';
 const rnd = (a = 0, b = 1) => a + (b - a) * Math.random();
 const pickOf = arr => arr[(Math.random() * arr.length) | 0];
 
@@ -6,16 +7,6 @@ export const RAR = [['Normal', '#b8bcc8'], ['Gewöhnlich', '#6fcf5a'], ['Ungewö
 export const SLOTS = [['Schwert', '⚔️', 'n'], ['Bogen', '🏹', 'm'], ['Stab', '🪄', 'm'], ['Helm', '⛑️', 'm'], ['Brustpanzer', '🛡️', 'm'],
   ['Handschuhe', '🧤', 'p'], ['Stiefel', '🥾', 'p'], ['Ring', '💍', 'm'], ['Amulett', '📿', 'n'], ['Umhang', '🧣', 'm']];
 const END = {m: 'er', n: 'es', p: 'e'};
-const ADJ = [
-  ['Schlicht', 'Alt', 'Einfach', 'Rostig', 'Abgenutzt'],
-  ['Solid', 'Kräftig', 'Gut', 'Wach', 'Geschmiedet'],
-  ['Fein', 'Edel', 'Verzaubert', 'Scharf', 'Geschliffen'],
-  ['Meisterlich', 'Glänzend', 'Mächtig', 'Uralt', 'Erlesen'],
-  ['Mythisch', 'Strahlend', 'Gewaltig', 'Vollendet', 'Erhaben'],
-  ['Legendär', 'Sagenhaft', 'Unsterblich', 'Königlich', 'Göttlich'],
-];
-const LEG = ['des Traubenkönigs', 'des Zinnenwächters', 'der ewigen Nacht', 'der letzten Ernte', 'des Rheingolds'];
-
 /* Familien = Sets. Bonus gilt ab 2 / 4 / 6 getragenen Teilen (aufsummiert). */
 export const FAM = {
   eisen: {stem: 'Eisen-', name: 'Eisenwacht', color: '#b8bcc8', set: {2: {hp: 6}, 4: {hp: 10, atk: 6}, 6: {hp: 16, atk: 10, steal: 1}}},
@@ -63,12 +54,24 @@ export function rollItem(G, boost = 0, fav = null) {
   for (; rar < 5; rar++) { if ((r -= w[rar]) < 0) break; }
   let it;
   for (let tries = 0; tries < 6; tries++) { // Neues bevorzugen: schon bekannte Kombinationen werden meist verworfen
-    const [slot, icon, g] = pickOf(SLOTS), fam = fav && Math.random() < .6 ? fav : G.favs && G.favs.length && Math.random() < .25 ? pickOf(G.favs) : pickOf(Object.keys(FAM)), adj = pickOf(ADJ[rar]), leg = rar === 5 ? pickOf(LEG) : null;
-    it = {id: Date.now() + Math.random(), slot, icon, g, rar, adj, leg, fams: [fam], lvl: 0, sockets: SOCKETS[rar], runes: [], fus: 0, pity: 0, abs: makeAbs(rar)};
-    const key = [rar, slot, fam, adj, leg].join('|');
-    if (!G.seen[key]) { G.seen[key] = 1; break; }
+    const [slot, icon, g] = pickOf(SLOTS), fam = fav && Math.random() < .6 ? fav : G.favs && G.favs.length && Math.random() < .25 ? pickOf(G.favs) : pickOf(Object.keys(FAM)), ty = rar * 2 + (Math.random() < .5 ? 1 : 0);
+    it = {id: Date.now() + Math.random(), slot, icon, g, rar, ty, fams: [fam], lvl: 0, sockets: SOCKETS[rar], runes: [], fus: 0, pity: 0, abs: makeAbs(rar)};
+    // beide Typen dieser Seltenheit prüfen: erst den unbekannten nehmen
+    const k1 = [fam, slot, ty].join('|'), k2 = [fam, slot, ty ^ 1].join('|');
+    if (G.seen[k1] && !G.seen[k2]) { it.ty = ty ^ 1; G.seen[k2] = 1; break; }
+    if (!G.seen[k1]) { G.seen[k1] = 1; break; }
   }
   return it;
+}
+/* Sonderstück (Gebiet, Dungeon, Unikat) aus dem Katalog. pred wählt die Gruppe; Unbekanntes wird bevorzugt. */
+export function makeSpecial(sp) {
+  const s = SLOTS.find(x => x[0] === sp.slot), abs = makeAbs(sp.rar).map(a => ({...a, v: +(a.v * 1.15).toFixed(1)}));
+  return {id: Date.now() + Math.random(), slot: s[0], icon: s[1], g: s[2], rar: sp.rar, sp: sp.id, fams: [sp.fam], lvl: 0, sockets: Math.min(4, SOCKETS[sp.rar] + (sp.rar >= 5 ? 1 : 0)), runes: [], fus: 0, pity: 0, abs};
+}
+export function rollSpecial(G, pred) {
+  const pool = SPECIALS.filter(pred); if (!pool.length) return null;
+  const fresh = pool.filter(s => !G.seen['S:' + s.id]), from = fresh.length ? fresh : pool, sp = pickOf(from);
+  G.seen['S:' + sp.id] = 1; return makeSpecial(sp);
 }
 /* alte Spielstände auf das neue Format bringen */
 export function normalize(it) {
@@ -82,6 +85,8 @@ export function normalize(it) {
   return it;
 }
 export function itemName(it) {
+  if (it.sp) return specialById[it.sp] ? specialById[it.sp].name : it.slot;
+  if (it.ty !== undefined) return `${it.fams.map(f => FAM[f].stem).join('')}${TYPES[it.slot][it.ty]}`;
   if (!it.adj) return it.name || it.slot; // alter Spielstand
   return `${it.adj}${END[it.g]} ${it.fams.map(f => FAM[f].stem).join('')}${it.slot}${it.leg ? ' ' + it.leg : ''}`;
 }
@@ -159,7 +164,7 @@ export function fuse(G, a, b, slotName) {
   if (bonusAb) abs.push({...bonusAb, f: true}); // Fusionsbonus
   const slot = SLOTS.find(s => s[0] === slotName) || SLOTS.find(s => s[0] === a.slot);
   const fams = [...new Set([...a.fams, ...b.fams])].slice(0, 3);
-  const it = {id: Date.now() + Math.random(), slot: slot[0], icon: slot[1], g: slot[2], rar, adj: pickOf(ADJ[rar]), leg: rar === 5 ? pickOf(LEG) : null, fams,
+  const it = {id: Date.now() + Math.random(), slot: slot[0], icon: slot[1], g: slot[2], rar, ty: rar * 2 + (Math.random() < .5 ? 1 : 0), fams,
     lvl: Math.floor((a.lvl + b.lvl) / 4), sockets: Math.min(4, Math.max(a.sockets, b.sockets, SOCKETS[rar]) + 1), runes: [], fus: Math.max(a.fus, b.fus) + 1, pity: 0, abs};
   G.runes.push(...a.runes, ...b.runes);
   G.items = G.items.filter(x => x !== a && x !== b);

@@ -16,6 +16,8 @@ export function restock(G, keepRerolls = false) {
   for (let i = 0; i < 6; i++) items.push(IT.rollItem(G, b, i < 2 && G.favs && G.favs.length ? G.favs[(Math.random() * G.favs.length) | 0] : null));
   let sp = null;
   for (let t = 0; t < 14; t++) { sp = IT.rollItem(G, b + 4); if (sp.rar >= 3) break; }
+  const got = Object.keys(G.areas || {}), gs = got.length && Math.random() < .3 ? IT.rollSpecial(G, x => got.some(a => x.grp === 'a:' + a)) : null;
+  if (gs) sp = gs; // manchmal ein Gebiets-Sonderstück
   sp.special = true; items.push(sp);
   const runes = [IT.rollRune(G.wave * .3), IT.rollRune(G.wave * .3), IT.rollRune(G.wave * .3 + 2)];
   G.shop = {items, runes, rerolls: keepRerolls && G.shop ? G.shop.rerolls + 1 : 0};
@@ -35,7 +37,7 @@ export function reroll(G) { const c = rerollCost(G); if (G.coins < c) return fal
 /* Alles Unwichtige verkaufen: nicht getragen, höchstens Ungewöhnlich, nicht geschmiedet/verschmolzen */
 export function bulkList(G) {
   const eq = Object.values(IT.equipped(G));
-  return G.items.filter(it => !eq.includes(it) && it.rar <= 2 && !it.lvl && !it.fus);
+  return G.items.filter(it => !eq.includes(it) && !it.fav && it.rar <= 2 && !it.lvl && !it.fus);
 }
 
 /* Glückstruhe */
@@ -47,6 +49,6 @@ export function lucky(G) {
   if (r < .68) { const it = IT.rollItem(G, b + 3); G.items.push(it); return {text: `${it.icon} ${IT.itemName(it)}`, kind: 'item', rar: it.rar}; }
   if (r < .84) { const ru = IT.rollRune(G.wave * .4 + 2); G.runes.push(ru); return {text: `💎 ${IT.runeName(ru)}`, kind: 'rune'}; }
   if (r < .94) { const a = IT.rollRune(2), d = IT.rollRune(2); G.runes.push(a, d); return {text: `💎 ${IT.runeName(a)} + ${IT.runeName(d)}`, kind: 'rune'}; }
-  if (r < .985) { let it = IT.rollItem(G, b + 9); for (let t = 0; t < 10 && it.rar < 4; t++) it = IT.rollItem(G, b + 9); G.items.push(it); return {text: `${it.icon} ${IT.itemName(it)}`, kind: 'item', rar: it.rar, jackpot: true}; }
+  if (r < .985) { let it = Math.random() < .5 ? IT.rollSpecial(G, x => x.grp === 'u') : null; if (!it) { it = IT.rollItem(G, b + 9); for (let t = 0; t < 10 && it.rar < 4; t++) it = IT.rollItem(G, b + 9); } G.items.push(it); return {text: `${it.icon} ${IT.itemName(it)}`, kind: 'item', rar: it.rar, jackpot: true}; }
   G.tp += 2; return {text: '🌳 2 Talentpunkte', kind: 'tp', jackpot: true};
 }

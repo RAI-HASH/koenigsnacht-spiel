@@ -2,12 +2,23 @@
 import * as IT from './items.js';
 import * as TL from './talents.js';
 import * as PR from './professions.js';
+import {SPECIALS, STANDARD_COUNT, specialById} from './catalog.js';
 
-export const newBook = () => ({items: {}, runes: {}, kills: {}});
+export const newBook = () => ({v: 2, items: {}, runes: {}, kills: {}});
+/* Alte Spielstände: Schlüssel Familie|Platz|Seltenheit werden zu Familie|Platz|Typ (erster Typ der Seltenheit) */
+export function loadBook(saved) { const b = {...newBook(), ...(saved || {})}; if (saved && !saved.v) { delete b.v; migrateBook(saved, b); } return b; }
+export function migrateBook(saved, book) {
+  if (!saved || saved.v) return;
+  const out = {};
+  for (const [k, v] of Object.entries(book.items || {})) { const m = k.split('|'); if (m.length === 3) out[`${m[0]}|${m[1]}|${m[2] * 2}`] = v; }
+  book.items = out; book.v = 2;
+}
 export const newStats = () => ({lucky: 0, buys: 0, lost: 0, skills: 0, tlv: 0, towers: 0, walls: 0, coins: 0, forge: 0, fus: 0, sets: 0, tal: 0, traps: 0});
 export const FAMS = Object.keys(IT.FAM), SLOTN = IT.SLOTS.map(s => s[0]);
-export const PER_FAM = SLOTN.length * IT.RAR.length, TOTAL = FAMS.length * PER_FAM;
-export const entryKey = (f, slot, rar) => `${f}|${slot}|${rar}`;
+export const PER_FAM = SLOTN.length * 12, TOTAL = STANDARD_COUNT + SPECIALS.length;
+export const entryKey = (f, slot, ty) => `${f}|${slot}|${ty}`;
+export const tyOf = it => it.ty !== undefined ? it.ty : it.rar * 2;
+export const spKey = id => 'S:' + id;
 export const ENEMIES = [
   ['imp', '👹', 'Kobold'], ['runner', '💨', 'Läufer'], ['brute', '🦍', 'Brocken'], ['skel', '💀', 'Skelett'], ['wolf', '🐺', 'Wolf'],
   ['bandit', '🗡️', 'Räuber'], ['geist', '👻', 'Geist'], ['golem', '🗿', 'Golem'], ['troll', '👺', 'Troll'], ['boss', '👑', 'Boss'],
@@ -16,7 +27,8 @@ export const ENEMIES = [
 /* Ein Item im Buch eintragen (zählt für jede seiner Familien). Gibt die Zahl neuer Einträge zurück. */
 export function noteItem(G, it) {
   let n = 0;
-  for (const f of it.fams || []) { const k = entryKey(f, it.slot, it.rar); if (!G.book.items[k]) { G.book.items[k] = 1; n++; } }
+  if (it.sp) { const k = spKey(it.sp); if (!G.book.items[k]) { G.book.items[k] = 1; n++; } return n; }
+  for (const f of it.fams || []) { const k = entryKey(f, it.slot, tyOf(it)); if (!G.book.items[k]) { G.book.items[k] = 1; n++; } }
   return n;
 }
 export function noteRune(G, r) { const k = r.t + ':' + r.tier; if (G.book.runes[k]) return 0; G.book.runes[k] = 1; return 1; }
@@ -35,13 +47,14 @@ export function sync(G) {
   return n;
 }
 
-export const famFound = (G, f) => { let c = 0; for (const s of SLOTN) for (let r = 0; r < 6; r++) if (G.book.items[entryKey(f, s, r)]) c++; return c; };
+export const famFound = (G, f) => { let c = 0; for (const s of SLOTN) for (let t = 0; t < 12; t++) if (G.book.items[entryKey(f, s, t)]) c++; return c; };
+export const specialFound = G => SPECIALS.filter(s => G.book.items[spKey(s.id)]).length;
 export const itemsFound = G => Object.keys(G.book.items).length;
 
 const STATS = {
   kills: G => Object.values(G.book.kills).reduce((a, b) => a + b, 0), boss: G => G.book.kills.boss || 0,
   nights: G => G.best, dungeon: G => G.dgBest, areas: G => Object.keys(G.areas).length,
-  found: itemsFound, legend: G => Object.keys(G.book.items).filter(k => k.endsWith('|5')).length,
+  found: itemsFound, legend: G => Object.keys(G.book.items).filter(k => k.startsWith('S:') ? specialById[k.slice(2)] && specialById[k.slice(2)].rar === 5 : /\|1[01]$/.test(k)).length,
   runes: G => Object.keys(G.book.runes).length, famfull: G => FAMS.filter(f => famFound(G, f) >= PER_FAM).length,
   forge: G => G.stats.forge, fus: G => G.stats.fus, lucky: G => G.stats.lucky, buys: G => G.stats.buys, coins: G => G.stats.coins, tal: G => G.stats.tal, prof: G => PR.totalLevels(G), traps: G => G.stats.traps,
   towers: G => G.stats.towers, tlv: G => G.stats.tlv, walls: G => G.stats.walls, skills: G => G.stats.skills, lost: G => G.stats.lost, sets: G => G.stats.sets,
@@ -55,9 +68,9 @@ export const SERIES = [
   S('nights', 'Nachtwächter', '🌙', 'nights', [5, 15, 30, 60, 100], n => `Überstehe Nacht ${n}`, [60, 200, 600, 2000, 6000], [1, 1, 2, 2, 3]),
   S('dungeon', 'Tiefengräber', '🕳️', 'dungeon', [3, 5, 10, 20, 40], n => `Schaffe Dungeon-Ebene ${n}`, [80, 200, 700, 2500, 8000], [0, 1, 1, 2, 3]),
   S('areas', 'Eroberer', '🚩', 'areas', [1, 3, 5, 8], n => `Erobere ${n} Gebiet${n > 1 ? 'e' : ''}`, [100, 400, 1200, 4000], [1, 1, 2, 3]),
-  S('found', 'Sammler', '📖', 'found', [10, 50, 150, 300, 480], n => `Finde ${n} verschiedene Item-Designs`, [50, 200, 800, 3000, 10000], [0, 1, 2, 3, 5]),
-  S('legend', 'Legendenjäger', '✨', 'legend', [1, 5, 15, 40, 80], n => `Finde ${n} ${n > 1 ? 'legendäre Designs' : 'legendäres Design'}`, [200, 600, 2000, 6000, 15000], [1, 1, 2, 3, 5]),
-  S('famfull', 'Familienbande', '🧬', 'famfull', [1, 3, 8], n => `Vervollständige ${n} ${n > 1 ? 'Familien' : 'Familie'} im Sammelbuch (je 60 Designs)`, [3000, 8000, 25000], [3, 4, 6]),
+  S('found', 'Sammler', '📖', 'found', [25, 100, 300, 600, 1100], n => `Finde ${n} verschiedene Item-Designs`, [50, 200, 800, 3000, 10000], [0, 1, 2, 3, 5]),
+  S('legend', 'Legendenjäger', '✨', 'legend', [1, 5, 15, 40, 100], n => `Finde ${n} ${n > 1 ? 'legendäre Designs' : 'legendäres Design'}`, [200, 600, 2000, 6000, 15000], [1, 1, 2, 3, 5]),
+  S('famfull', 'Familienbande', '🧬', 'famfull', [1, 3, 8], n => `Vervollständige ${n} ${n > 1 ? 'Familien' : 'Familie'} im Sammelbuch (je 120 Designs)`, [3000, 8000, 25000], [3, 4, 6]),
   S('runes', 'Runenkenner', '💎', 'runes', [3, 9, 18], n => `Finde ${n} verschiedene Runen`, [100, 500, 3000], [0, 1, 2]),
   S('forge', 'Schmied', '🔨', 'forge', [3, 6, 10], n => `Schmiede ein Teil auf +${n}`, [80, 400, 3000], [0, 1, 2]),
   S('fus', 'Verschmelzer', '🔀', 'fus', [1, 2, 3], n => `Verschmelze ein Teil ${n}×`, [100, 400, 1500], [0, 1, 2]),

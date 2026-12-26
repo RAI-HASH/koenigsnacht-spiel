@@ -25,13 +25,13 @@ export class Kit {
     this.p[m].push(g); return this;
   }
   box(w, h, d, c, x, y, z, ry = 0, r = .08, rx = 0, rz = 0) {
-    return this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), c, x, y, z, rx, ry, rz);
+    return this.add(new RoundedBoxGeometry(w, h, d, Kit.Q ? 2 : 1, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), c, x, y, z, rx, ry, rz);
   }
   cyl(rt, rb, h, c, x, y, z, n = 10, rx = 0, ry = 0, rz = 0) {
     return this.add(new THREE.CylinderGeometry(rt, rb, h, n), c, x, y, z, rx, ry, rz, n < 9 ? 'f' : 's');
   }
   cone(r, h, c, x, y, z, n = 8, ry = 0) { return this.add(new THREE.ConeGeometry(r, h, n), c, x, y, z, 0, ry, 0, 'f'); }
-  ball(r, c, x, y, z, sx = 1, sy = 1, sz = 1) { return this.add(new THREE.SphereGeometry(r, 14, 10), c, x, y, z, 0, 0, 0, 's', sx, sy, sz); }
+  ball(r, c, x, y, z, sx = 1, sy = 1, sz = 1) { return this.add(new THREE.SphereGeometry(r, Kit.Q ? 14 : 10, Kit.Q ? 10 : 7), c, x, y, z, 0, 0, 0, 's', sx, sy, sz); }
   rock(r, c, x, y, z, sx = 1, sy = 1, sz = 1) { return this.add(new THREE.DodecahedronGeometry(r, 0), c, x, y, z, rnd(-.25, .25), rnd(0, 6), rnd(-.25, .25), 'f', sx, sy, sz); }
   glow(geo, c, x, y, z, rx = 0, ry = 0, rz = 0) { return this.add(geo, c, x, y, z, rx, ry, rz, 'g'); }
   build(shadow = true) {
@@ -44,6 +44,7 @@ export class Kit {
     return G;
   }
 }
+Kit.Q = 0; // 0 = sparsam (Spiel), 1 = fein (Vorschaubilder)
 export const place = (o, x, y, z, ry = 0, s = 1) => { o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(s); return o; };
 export const disposeGroup = o => { o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); };
 
@@ -432,7 +433,7 @@ export function makeMoatPiece(l) {
 }
 
 /* ---------- Figuren ---------- */
-export function makeKing() {
+export function makeKing(o = {}) {
   const G = new THREE.Group(), k = new Kit();
   const horse = '#f6efe2', mane = '#c9a46a';
   k.box(.75, .7, 1.45, horse, 0, .9, 0, 0, .28);
@@ -447,13 +448,13 @@ export function makeKing() {
     k.ball(.19, '#ffcf45', s * .4, 1.95, -.08); k.box(.18, .5, .2, '#6b4bd0', s * .45, 1.66, .04, 0, .08, -.35); k.ball(.11, '#ffcfa3', s * .45, 1.45, .18);
     k.box(.2, .45, .24, '#3b3357', s * .42, 1.12, .05);
   }
-  k.box(.82, 1.0, .14, '#a8234f', 0, 1.52, -.46, 0, .06, .38);
+  if (!o.noCape) k.box(.82, 1.0, .14, '#a8234f', 0, 1.52, -.46, 0, .06, .38);
   k.ball(.4, '#ffcfa3', 0, 2.35, -.02);
   k.ball(.3, '#8a4b25', 0, 2.18, .17, 1.1, .85, .75); k.ball(.09, '#f2a57c', 0, 2.32, .39);
   for (const s of [-1, 1]) { k.ball(.06, '#2b1c33', s * .14, 2.42, .35); k.box(.16, .05, .06, '#6b3818', s * .15, 2.53, .35, 0, .02, 0, -s * .2); }
   k.cyl(.33, .3, .24, '#ffcf45', 0, 2.72, -.04, 10);
   for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; k.cone(.09, .26, '#ffcf45', Math.sin(a) * .27, 2.94, -.04 + Math.cos(a) * .27, 4); k.ball(.05, i % 2 ? '#8ff0ff' : '#ff5a6e', Math.sin(a) * .33, 2.72, -.04 + Math.cos(a) * .33); }
-  k.box(.09, 1.1, .05, '#e8f0ff', .62, 2.02, .3, 0, .02, .25); k.box(.36, .08, .1, '#ffcf45', .62, 1.52, .17);
+  if (!o.noSword) { k.box(.09, 1.1, .05, '#e8f0ff', .62, 2.02, .3, 0, .02, .25); k.box(.36, .08, .1, '#ffcf45', .62, 1.52, .17); }
   G.add(k.build());
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.18, 40), new THREE.MeshBasicMaterial({color: '#ffe45c', transparent: true, opacity: .8}));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .08; G.add(ring);
