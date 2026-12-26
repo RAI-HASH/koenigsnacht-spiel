@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2a1c45">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Königsnacht">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Königsnacht</title>
+<style>
+:root{--ink:#2b1c33;--cream:#fff6dd;--gold:#ffcf45;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3e8;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+canvas{display:block;touch-action:none;position:fixed;inset:0}
+.hidden{display:none!important}
+
+/* oben */
+#top{position:fixed;top:calc(8px + var(--sat));left:8px;right:8px;display:flex;flex-direction:column;gap:6px;pointer-events:none;z-index:5}
+.row{display:flex;gap:6px;justify-content:space-between;align-items:center}
+.pill{background:#2b1c33d9;color:#fff;border:2px solid #fff8;border-radius:14px;padding:5px 11px;font-weight:800;font-size:15px;white-space:nowrap}
+.bar{height:14px;border-radius:9px;background:#2b1c33cc;border:2px solid #fff9;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:100%;transition:width .15s}
+#hallbar i{background:linear-gradient(#ffd45c,#f08a2a)}
+#kingbar i{background:linear-gradient(#7dff8a,#2fb85a)}
+#bossbar i{background:linear-gradient(#ff6a6a,#b31f3a)}
+.bar b{position:absolute;inset:0;font-size:10px;line-height:10px;text-align:center;color:#fff;text-shadow:0 1px 2px #000}
+#speed{pointer-events:auto}
+
+/* Knöpfe */
+button{font-family:inherit;border:3px solid var(--ink);border-radius:16px;background:var(--cream);color:var(--ink);font-weight:800;font-size:14px;padding:10px 6px;box-shadow:0 4px 0 var(--ink);position:relative}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.55}
+button.on{background:#ffe27a}
+button.go{background:linear-gradient(#ffe27a,#ffb23f);font-size:17px;padding:13px 8px}
+button.red{background:#ff8a7a}
+
+#dayui{position:fixed;left:8px;right:8px;bottom:calc(10px + var(--sab));z-index:5;display:flex;flex-direction:column;gap:9px}
+#dayui .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+#dayui .grid button{padding:7px 0;font-size:8.5px;line-height:1.15;border-radius:14px}
+#dayui .grid button span{display:block;font-size:20px}
+#wallsub{display:flex;gap:6px;justify-content:center}#wallsub.hidden{display:none}#wallsub .pill{font-size:14px;padding:6px 12px;box-shadow:0 3px 0 #0006}
+#hint{position:fixed;left:0;right:0;bottom:calc(150px + var(--sab));text-align:center;color:#fff;font-weight:800;font-size:14px;text-shadow:0 2px 0 #2b1c33,0 0 6px #2b1c33;pointer-events:none;z-index:4}
+
+#fightui{position:fixed;right:10px;bottom:calc(14px + var(--sab));z-index:5;width:210px;height:210px;pointer-events:none}
+#fightui button{position:absolute;width:66px;height:66px;opacity:.94;border-radius:50%;pointer-events:auto;font-size:26px;padding:0;overflow:hidden}
+#fightui button small{display:block;font-size:10px;margin-top:-2px}
+#fightui .cd{position:absolute;inset:0;background:#2b1c33b3;color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center}
+#s1{right:0;bottom:62px}#s2{right:70px;bottom:104px}#s3{right:128px;bottom:40px}
+#roll{right:72px;bottom:0;width:58px!important;height:58px!important;font-size:22px!important;background:#bfe9ff}
+#stickbase,#stickknob{position:fixed;border-radius:50%;pointer-events:none;z-index:4}
+#stickbase{width:120px;height:120px;border:4px solid #fff9;background:#ffffff26;margin:-60px 0 0 -60px}
+#stickknob{width:54px;height:54px;background:#fffd;border:3px solid var(--ink);margin:-27px 0 0 -27px}
+
+#banner{position:fixed;left:0;right:0;top:26%;text-align:center;z-index:6;pointer-events:none}
+#banner div{display:inline-block;background:#2b1c33e6;color:#ffe27a;border:3px solid #fff;border-radius:18px;padding:10px 22px;font-size:22px;font-weight:900;animation:pop .35s}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+#floats{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#floats div{position:absolute;font-weight:900;font-size:15px;color:#fff;text-shadow:0 2px 0 #2b1c33,0 0 4px #2b1c33;transform:translate(-50%,-50%);white-space:nowrap}
+#floats .c{color:#ffd23f;font-size:17px}#floats .h{color:#ff7a7a}#floats .g{color:#8dff7a}
+
+/* Fenster */
+.sheet{position:fixed;left:8px;right:8px;bottom:calc(10px + var(--sab));z-index:8;background:#2b1c33f2;border:3px solid #fff;border-radius:22px;padding:14px;color:#fff;display:flex;flex-direction:column;gap:9px;max-width:460px;margin:auto}
+.sheet h3{margin:0;font-size:19px;color:#ffe27a}
+.sheet p{margin:0;font-size:13px;opacity:.9;line-height:1.35}
+.sheet .btns{display:flex;flex-direction:column;gap:8px}
+.sheet button{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:10px 14px}
+.sheet button em{font-style:normal;background:#2b1c33;color:#ffd23f;border-radius:10px;padding:2px 9px}
+.full{position:fixed;inset:0;z-index:10;background:radial-gradient(circle at 50% 0,#4a3585,#1c1236 75%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+.full h1{margin:0;font-size:44px;color:#ffe27a;text-shadow:0 4px 0 #2b1c33;letter-spacing:1px}
+.full h2{margin:0;font-size:28px;color:#ffe27a}
+.full p{margin:0;max-width:380px;line-height:1.4;opacity:.92}
+.full .btns{display:flex;flex-direction:column;gap:10px;width:min(320px,86vw)}
+.full .btns.row3{flex-direction:row}.full .btns.row3 button{flex:1}
+#bag{justify-content:flex-start;overflow:auto;padding-top:calc(16px + var(--sat));padding-bottom:90px;z-index:9;touch-action:pan-y}
+#bag .list{display:grid;grid-template-columns:1fr;gap:8px;width:min(440px,94vw);text-align:left}
+.it{border:3px solid var(--r);border-radius:14px;background:#241848;padding:8px 10px;display:flex;gap:10px;align-items:center}
+.it .ic{font-size:28px;width:38px;text-align:center}.it b{font-size:14px;display:block}.it small{opacity:.85;font-size:11px;display:block;line-height:1.3}
+.it .tag{margin-left:auto;font-size:10px;font-weight:800;color:var(--r);text-align:right}
+.it button{padding:4px 8px;font-size:11px;margin-left:6px;box-shadow:0 2px 0 var(--ink)}
+.sheet.top{z-index:12}.sheet p{white-space:pre-line}
+.tabs{display:flex;gap:6px;width:min(440px,94vw)}.tabs button{flex:1;padding:8px 2px;font-size:12px}
+#bag .list>button{width:100%;box-sizing:border-box}#bag .list>p{margin:2px 0;font-size:13px}
+.it{cursor:pointer}.it .lv{color:#ffe27a}.it small i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 0;vertical-align:-1px}
+.it .tag{white-space:nowrap}
+.map{position:relative;width:min(440px,94vw);aspect-ratio:100/133;border-radius:20px;background:radial-gradient(circle at 30% 20%,#e9d9a8,#cdb57a);border:4px solid #6b4a2b;overflow:hidden;margin-top:6px}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;font-size:24px;line-height:1;padding:6px 8px;border-radius:16px;border:3px solid #2b1c33;background:#fff7e0;color:#2b1c33;min-width:64px}
+.node small{font-size:10px;font-weight:800;margin-top:2px;white-space:nowrap}
+.node.lock{background:#b9b0a0;opacity:.8}.node.got{background:#bff0a8;border-color:#2f6b2f}
+.node.open{background:#ffe27a;animation:pulse 1.2s infinite alternate}.node.home{background:#c8d8ff}
+@keyframes pulse{to{transform:translate(-50%,-50%) scale(1.1)}}
+.it.tal.locked{opacity:.55}.it.tal.full{background:#233a2a}
+.tabs.wrap{flex-wrap:wrap}.tabs.wrap button{flex:1 1 22%;font-size:11px;padding:5px 2px;line-height:1.2}.tabs.wrap i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px}
+.bk{display:grid;grid-template-columns:1.6fr repeat(6,1fr);gap:4px 2px;align-items:center;text-align:center;font-size:13px;background:#ffffff10;border-radius:14px;padding:8px}
+.bk b{font-size:10px}.bk .sl{text-align:left;font-size:12px;font-weight:700}.bk i{font-style:normal;font-size:16px}
+.pbar{height:8px;border-radius:5px;background:#0006;overflow:hidden;margin:3px 0}.pbar i{display:block;height:100%;background:linear-gradient(#ffe27a,#f0a02a)}
+.it.ach.full{background:#233a2a}
+.pill.on{background:#ffe27a!important;color:#2b1c33!important}
+#bagclose{position:fixed;z-index:11;right:12px;bottom:calc(14px + var(--sab));width:130px}
+#err{position:fixed;top:40%;left:10px;right:10px;text-align:center;color:#2b1c33;font-weight:800;z-index:20}
+</style>
+</head>
+<body>
+<div id="floats"></div>
+<div id="top">
+  <div class="row"><div class="pill" id="coins">🪙 0</div><div class="pill" id="wave">Tag 1</div><button id="bTrap" class="pill" style="border-radius:14px;box-shadow:none;background:#2b1c33d9;color:#fff;border-color:#fff8;pointer-events:auto;padding:5px 9px">🪤</button><button id="bBook" class="pill" style="border-radius:14px;box-shadow:none;background:#2b1c33d9;color:#fff;border-color:#fff8;pointer-events:auto;padding:5px 9px">📖</button><button id="speed" class="pill" style="border-radius:14px;box-shadow:none;background:#2b1c33d9;color:#fff;border-color:#fff8">⏩ ×1</button></div>
+  <div class="bar" id="hallbar"><i></i><b>Thronhalle</b></div>
+  <div class="bar" id="kingbar"><i></i><b></b></div>
+  <div class="bar hidden" id="bossbar"><i></i><b>Boss</b></div>
+</div>
+<div id="banner"></div>
+<div id="hint"></div>
+<div id="stickbase" class="hidden"></div><div id="stickknob" class="hidden"></div>
+
+<div id="dayui">
+  <div id="wallsub" class="hidden"><button id="cWall" class="pill">🧱 Mauer</button><button id="cGate" class="pill">🚪 Tor</button><button id="cMoat" class="pill">🌊 Graben</button></div>
+  <button class="go" id="bWave">▶ Welle starten</button>
+  <div class="grid">
+    <button id="bWall"><span>🧱</span>Mauer</button>
+    <button id="bErase"><span>⛏️</span>Abriss</button>
+    <button id="bHall"><span>🏰</span>Halle</button>
+    <button id="bDungeon"><span>🕳️</span>Dungeon</button>
+    <button id="bRepair"><span>🔧</span>Reparatur</button>
+    <button id="bTal"><span>🌳</span>Talente</button>
+    <button id="bMap"><span>🗺️</span>Karte</button>
+    <button id="bBag"><span>⚒️</span>Schmiede</button>
+  </div>
+</div>
+<div id="fightui" class="hidden">
+  <button id="s1">🌀<small>Wirbel</small></button>
+  <button id="s2">🛢️<small>Fass</small></button>
+  <button id="s3">📯<small>Ruf</small></button>
+  <button id="roll">💨</button>
+</div>
+<div id="panel" class="sheet hidden"></div>
+
+<div id="bag" class="full hidden"></div>
+<button id="bagclose" class="hidden">✕ Zurück</button>
+<div id="menu" class="full">
+  <h1>👑 Königsnacht</h1>
+  <p>Tagsüber baust du deine Festung. Nachts kommen die Feinde. Dein König kämpft selbst, die Türme helfen.</p>
+  <div class="btns" id="menubtns"></div>
+</div>
+<div id="over" class="full hidden"></div>
+<div id="err"></div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module" src="./js/game.js"></script>
+<script>if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')) addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))</script>
+<script>addEventListener('error',e=>{document.getElementById('err').textContent='Fehler: '+e.message})</script>
+</body>
+</html>
